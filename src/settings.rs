@@ -4,6 +4,19 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Claude model used unless another one is chosen.
+pub const DEFAULT_MODEL: &str = "claude-opus-5-6";
+
+/// Moves a saved choice of a model the window no longer offers to its successor, so updating the
+/// program also updates the model. Anything else is kept as it is.
+fn current_model(saved: &str) -> &str {
+    match saved {
+        "claude-opus-5-5" => "claude-opus-5-6",
+        "claude-sonnet-5-5" => "claude-sonnet-5-6",
+        other => other,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -43,7 +56,7 @@ impl Default for Settings {
         Self {
             from: "uk".into(),
             to: "ja".into(),
-            model: "claude-opus-5-5".into(),
+            model: DEFAULT_MODEL.into(),
             effort: "low".into(),
             voice: "George".into(),
             tts_model: "eleven_v4_turbo".into(),
@@ -97,7 +110,9 @@ impl Settings {
     /// Saved settings, or the defaults when there are none or the file is unreadable.
     pub fn load() -> Settings {
         let read = |path: PathBuf| -> Option<Settings> {
-            serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+            let mut settings: Settings = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+            settings.model = current_model(&settings.model).to_string();
+            Some(settings)
         };
         let current = Self::path();
         if current.is_file() || std::env::var_os("LIVE_INTERPRETER_SETTINGS").is_some() {
@@ -127,5 +142,13 @@ mod tests {
         assert!(s.vrchat);
         assert_eq!(s.from, "uk");
         assert_eq!(s.vrchat_address, "127.0.0.1:9000");
+    }
+
+    #[test]
+    fn retired_models_move_to_their_successors() {
+        assert_eq!(current_model("claude-opus-5-5"), DEFAULT_MODEL);
+        assert_eq!(current_model("claude-sonnet-5-5"), "claude-sonnet-5-6");
+        assert_eq!(current_model("claude-haiku-5-5"), "claude-haiku-5-5");
+        assert_eq!(current_model("claude-fable-5-2"), "claude-fable-5-2");
     }
 }

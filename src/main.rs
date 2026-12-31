@@ -4,7 +4,7 @@ use anyhow::{Result, anyhow};
 use clap::{Args, Parser, Subcommand};
 use live_interpreter::audio::{self, Player};
 use live_interpreter::engine::{self, Event};
-use live_interpreter::settings::Settings;
+use live_interpreter::settings::{DEFAULT_MODEL, Settings};
 use live_interpreter::{gui, translate, tts, voices};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -47,7 +47,7 @@ struct LangArgs {
     #[arg(long, default_value = "ja")]
     to: String,
     /// Модель Claude для перекладу
-    #[arg(long, default_value = "claude-opus-5-5")]
+    #[arg(long, default_value = DEFAULT_MODEL)]
     model: String,
     /// Зусилля Claude: low швидше, high ретельніше
     #[arg(long, default_value = "low")]

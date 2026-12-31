@@ -1,5 +1,4 @@
-//! Segment-by-segment translation with the Claude Messages API (streaming, raw HTTP:
-//! Anthropic has no official Rust SDK).
+//! Segment-by-segment translation with the Claude Messages API, streamed over plain HTTP.
 
 use anyhow::{Result, anyhow, bail};
 use futures_util::StreamExt;

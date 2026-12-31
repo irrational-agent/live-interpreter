@@ -40,9 +40,9 @@ const TTS_MODELS: &[(&str, &str)] = &[
 ];
 
 const CLAUDE_MODELS: &[(&str, &str)] = &[
-    ("claude-opus-5-5", "Claude Opus 5.5: найточніший переклад"),
-    ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
-    ("claude-haiku-5-5", "Claude Haiku 5.5: найшвидший"),
+    ("claude-opus-5-6", "Claude Opus 5.6: найточніший переклад"),
+    ("claude-sonnet-5-6", "Claude Sonnet 5.6: трохи швидший"),
+    ("claude-haiku-5-5", "Claude Haiku 5.5: найдешевший, помиляється"),
 ];
 
 fn language_name(code: &str) -> &str {
@@ -197,8 +197,12 @@ impl App {
             }
         };
         let test_input = self.selftest.as_ref().and_then(|t| t.input.clone());
+        let mut settings = self.settings.clone();
+        // The self-test may run with the user's own settings while VRChat is open: its phrases
+        // must not appear over their avatar.
+        settings.vrchat &= test_input.is_none();
         let cfg = engine::Config {
-            settings: self.settings.clone(),
+            settings,
             mute: test_input.is_some(),
             input_file: test_input,
             save_output: None,
