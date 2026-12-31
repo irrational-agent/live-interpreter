@@ -4,6 +4,7 @@ pub mod app;
 pub mod fonts;
 pub mod furigana;
 pub mod icon;
+pub mod keys_form;
 pub mod theme;
 pub mod widgets;
 

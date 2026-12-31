@@ -75,18 +75,20 @@ impl Default for Settings {
     }
 }
 
-/// The project folder: the working directory or the nearest folder above the executable that holds
-/// `.env.local`. Keys and settings both live there.
-pub fn project_dir() -> Option<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::current_dir().into_iter().collect();
-    if let Ok(exe) = std::env::current_exe() {
-        dirs.extend(exe.ancestors().skip(1).map(PathBuf::from));
-    }
-    dirs.into_iter().find(|d| d.join(".env.local").is_file())
+/// The program's folder, where keys and settings live: the nearest one above the executable that
+/// has `.env.local` or `create-shortcut.cmd`, which lies in the root of both the archive and the
+/// sources. The nearest, so that another program's `.env.local` further up is left alone.
+pub fn home_dir() -> PathBuf {
+    let exe = std::env::current_exe().unwrap_or_default();
+    exe.ancestors()
+        .skip(1)
+        .find(|dir| [".env.local", "create-shortcut.cmd"].iter().any(|name| dir.join(name).is_file()))
+        .or(exe.parent())
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
 }
 
 impl Settings {
-    /// `settings.json` in the project folder, next to `.env.local`.
+    /// `settings.json` in the program's folder, next to `.env.local`.
     ///
     /// Not in %APPDATA%: when the Claude desktop app (an MSIX package) starts a program, Windows
     /// redirects that program's AppData writes into the package, so a window opened from the
@@ -96,10 +98,7 @@ impl Settings {
         if let Some(path) = std::env::var_os("LIVE_INTERPRETER_SETTINGS") {
             return PathBuf::from(path);
         }
-        let dir = project_dir()
-            .or_else(|| std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from)))
-            .unwrap_or_else(|| PathBuf::from("."));
-        dir.join("settings.json")
+        home_dir().join("settings.json")
     }
 
     /// Where earlier versions kept the settings; read once if the new file does not exist yet.

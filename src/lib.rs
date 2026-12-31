@@ -6,6 +6,7 @@
 pub mod audio;
 pub mod engine;
 pub mod gui;
+pub mod keys;
 pub mod osc;
 pub mod ruby;
 pub mod settings;

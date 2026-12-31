@@ -3,10 +3,11 @@
 //! through `Event`s, which the window shows as a transcript and the command line prints.
 
 use crate::audio::{self, Mic, OutputChoice, Player, PlayerHandle, Resampler, f32_to_i16};
+use crate::keys::{self, Service};
 use crate::ruby::{self, Furigana, Ruby};
 use crate::settings::Settings;
 use crate::{osc, stt, translate, tts, voices};
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -17,16 +18,9 @@ pub struct Keys {
     pub anthropic: Option<String>,
 }
 
-/// Loads `.env.local` from the working directory or from the project folder above the executable.
 pub fn load_keys() -> Result<Keys> {
-    if let Some(dir) = crate::settings::project_dir() {
-        let file = dir.join(".env.local");
-        dotenvy::from_path(&file).with_context(|| format!("не вдалося прочитати {}", file.display()))?;
-    }
-    let get = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-    let eleven = get("ELEVENLABS_API_KEY")
-        .ok_or_else(|| anyhow!("немає ключа ElevenLabs: відкрий enter-keys.cmd у теці програми"))?;
-    Ok(Keys { eleven, anthropic: get("ANTHROPIC_API_KEY") })
+    let eleven = keys::get(Service::ElevenLabs).ok_or_else(|| anyhow!("немає ключа ElevenLabs: введи його у вікні програми"))?;
+    Ok(Keys { eleven, anthropic: keys::get(Service::Claude) })
 }
 
 pub fn http_client() -> Result<reqwest::Client> {
@@ -114,7 +108,7 @@ pub async fn run(cfg: Config, keys: Keys, emit: Emit, mut stop: watch::Receiver<
     let anthropic = keys
         .anthropic
         .clone()
-        .ok_or_else(|| anyhow!("немає ключа Claude: відкрий enter-keys.cmd у теці програми"))?;
+        .ok_or_else(|| anyhow!("немає ключа Claude: введи його у вікні програми"))?;
     let http = http_client()?;
     let player = Player::start(&output_choices(&s, cfg.mute))?;
     let voice = voices::resolve(&http, &keys.eleven, &s.voice).await?;

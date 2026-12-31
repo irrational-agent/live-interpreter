@@ -3,7 +3,9 @@
 //! back through a channel.
 
 use crate::engine::{self, Event};
+use crate::gui::keys_form::{self, KeysForm};
 use crate::gui::{fonts, furigana, theme, widgets};
+use crate::keys::Service;
 use crate::ruby::{self, Ruby};
 use crate::settings::Settings;
 use crate::voices;
@@ -105,6 +107,9 @@ pub struct App {
     entries: Vec<Entry>,
     partial: String,
     show_settings: bool,
+    keys: KeysForm,
+    /// A key was replaced while the engine keeps using the old one.
+    keys_changed: bool,
     voices: Option<Result<Vec<voices::Voice>, String>>,
     inputs: (Vec<String>, Option<String>),
     outputs: (Vec<String>, Option<String>),
@@ -149,6 +154,8 @@ impl App {
             entries: Vec::new(),
             partial: String::new(),
             show_settings: std::env::var_os("LIVE_INTERPRETER_SHOW_SETTINGS").is_some(),
+            keys: KeysForm::new(),
+            keys_changed: false,
             voices: None,
             inputs: crate::audio::input_names(),
             outputs: crate::audio::output_names(),
@@ -164,13 +171,8 @@ impl App {
     }
 
     fn load_voices(&mut self) {
-        let keys = match engine::load_keys() {
-            Ok(keys) => keys,
-            Err(e) => {
-                self.error = Some(format!("{e:#}"));
-                return;
-            }
-        };
+        // Without a key the window asks for it, so there is nothing to report here.
+        let Ok(keys) = engine::load_keys() else { return };
         let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         std::thread::spawn(move || {
             let result = tokio::runtime::Builder::new_current_thread()
@@ -196,10 +198,7 @@ impl App {
                 return;
             }
         };
-        // The keys may have been entered after the window opened, too late for the voice list.
-        if !matches!(self.voices, Some(Ok(_))) {
-            self.load_voices();
-        }
+        self.keys_changed = false;
         let test_input = self.selftest.as_ref().and_then(|t| t.input.clone());
         let mut settings = self.settings.clone();
         // The self-test may run with the user's own settings while VRChat is open: its phrases
@@ -302,6 +301,16 @@ impl App {
         self.problems.retain(|(_, at)| now - at < PROBLEM_SECONDS);
     }
 
+    fn receive_keys(&mut self) {
+        for service in self.keys.receive() {
+            self.keys_changed |= self.running.is_some();
+            self.error = None;
+            if service == Service::ElevenLabs {
+                self.load_voices();
+            }
+        }
+    }
+
     /// LIVE_INTERPRETER_SWITCH_AT / _SWITCH_LANG: change the target mid-run, as the pills do.
     fn switch_for_selftest(&mut self, now: f64) {
         if self.selftest.is_none() {
@@ -320,6 +329,17 @@ impl App {
         let Some(test) = &mut self.selftest else { return };
         if !test.started {
             test.started = true;
+            // LIVE_INTERPRETER_ENTER_KEYS: keys from this file go the same way as typed ones.
+            if let Some(file) = std::env::var_os("LIVE_INTERPRETER_ENTER_KEYS").map(PathBuf::from) {
+                for service in Service::ALL {
+                    if let Some(key) = crate::keys::read_from(&file, service.variable()) {
+                        self.keys.submit(service, key, &self.ctx);
+                    }
+                }
+            }
+            if std::env::var_os("LIVE_INTERPRETER_PASTE_KEY").is_some() {
+                self.keys.paste(Service::ElevenLabs, &self.ctx);
+            }
             if test.input.is_some() {
                 self.start();
             } else {
@@ -432,7 +452,7 @@ impl App {
                 ui.add_space(8.0);
                 match self.status {
                     Status::Idle => {
-                        if widgets::primary_button(ui, "Почати слухати", true, true).clicked() {
+                        if widgets::primary_button(ui, "Почати слухати", true, self.keys.complete()).clicked() {
                             self.start();
                         }
                     }
@@ -477,6 +497,10 @@ impl App {
 
     fn transcript(&mut self, ui: &mut egui::Ui) {
         if self.entries.is_empty() && self.partial.is_empty() {
+            if !self.keys.complete() {
+                keys_form::first_start(ui, &mut self.keys);
+                return;
+            }
             let (title, body) = match self.status {
                 Status::Listening { .. } => (
                     "Слухаю".to_string(),
@@ -617,7 +641,17 @@ impl App {
             }
             ui.label(RichText::new("Пауза, після якої фраза закінчена").size(12.5).color(theme::TEXT_MUTED));
             ui.add(egui::Slider::new(&mut self.settings.silence, 0.3..=2.0).step_by(0.1).suffix(" с"));
+
+            // Until both keys are saved, they are asked for in the middle of the window.
+            if self.keys.complete() {
+                ui.add_space(14.0);
+                widgets::section_label(ui, "КЛЮЧІ");
+                self.keys.show(ui);
+            }
             ui.add_space(16.0);
+            if self.selftest.is_some() && std::env::var("LIVE_INTERPRETER_SHOW_SETTINGS").is_ok_and(|v| v == "end") {
+                ui.scroll_to_cursor(Some(Align::BOTTOM));
+            }
         });
 
         if self.settings != before {
@@ -656,7 +690,7 @@ impl App {
     }
 
     fn restart_note(&mut self, ui: &mut egui::Ui) {
-        let changed = self.running.as_ref().is_some_and(|r| r.settings != self.settings);
+        let changed = self.keys_changed || self.running.as_ref().is_some_and(|r| r.settings != self.settings);
         if changed && matches!(self.status, Status::Listening { .. }) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Зміни запрацюють після перезапуску.").size(12.5).color(theme::RUBY));
@@ -677,7 +711,9 @@ fn feedback_warning(s: &Settings, default_input: Option<&str>) -> Option<&'stati
     let input = s.input_device.as_deref().or(default_input).unwrap_or("").to_lowercase();
     let input_is_bus = input.contains("voicemeeter out") || input.contains("voicemeeter output");
     (mic_output.contains("voicemeeter") && input_is_bus && !s.echo_guard).then_some(
-        "Переклад іде у Voicemeeter, а перекладач слухає шину Voicemeeter. Якщо AUX потрапляє в цю шину,          програма почує себе й перекладатиме свій переклад. Вибери вище фізичний мікрофон або ввімкни          «Не слухати мікрофон, поки звучить переклад».",
+        "Переклад іде у Voicemeeter, а перекладач слухає шину Voicemeeter. Якщо AUX потрапляє в цю шину, \
+         програма почує себе й перекладатиме свій переклад. Вибери вище фізичний мікрофон або ввімкни \
+         «Не слухати мікрофон, поки звучить переклад».",
     )
 }
 
@@ -708,6 +744,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let now = ui.input(|i| i.time);
         self.receive(now);
+        self.receive_keys();
         self.drive_selftest(now);
         self.push_target();
         self.switch_for_selftest(now);

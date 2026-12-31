@@ -1,4 +1,4 @@
-# Builds the archive for people who do not have Rust: unpack, enter the keys, start.
+# Builds the archive for people who do not have Rust: unpack, start, enter the keys.
 # The result is target\package\live-interpreter-<version>-windows-x64.zip.
 #
 # It has its own target folder, because its compiler flags differ from the everyday build:
@@ -22,15 +22,13 @@ if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 # Only files named here go into the archive, so keys, settings and recordings cannot slip in.
 $stage = Join-Path $out 'live-interpreter'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-foreach ($folder in '', 'scripts', 'assets') { New-Item -ItemType Directory -Force (Join-Path $stage $folder) | Out-Null }
+foreach ($folder in '', 'assets') { New-Item -ItemType Directory -Force (Join-Path $stage $folder) | Out-Null }
 $files = @{
     'target\package\release\live-interpreter-gui.exe' = ''
     'target\package\release\live-interpreter.exe'     = ''
     'packaging\README.txt'                            = ''
-    'enter-keys.cmd'                                  = ''
     'create-shortcut.cmd'                             = ''
     'LICENSE'                                         = ''
-    'scripts\set-key.ps1'                             = 'scripts'
     'assets\icon.ico'                                 = 'assets'
 }
 foreach ($file in $files.GetEnumerator()) {
