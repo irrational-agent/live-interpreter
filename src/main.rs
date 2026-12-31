@@ -5,7 +5,7 @@ use clap::{Args, Parser, Subcommand};
 use live_interpreter::audio::{self, Player};
 use live_interpreter::engine::{self, Event};
 use live_interpreter::settings::{DEFAULT_MODEL, Settings};
-use live_interpreter::{gui, translate, tts, voices};
+use live_interpreter::{gui, shortcut, translate, tts, voices};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,6 +35,12 @@ enum Cmd {
     Icon {
         /// Куди зберегти іконку
         out: PathBuf,
+    },
+    /// Створити ярлик вікна на робочому столі
+    Shortcut {
+        /// Інша тека замість робочого столу
+        #[arg(long)]
+        folder: Option<PathBuf>,
     },
 }
 
@@ -218,6 +224,10 @@ async fn real_main(cli: Cli) -> Result<()> {
         Cmd::Icon { out } => {
             gui::icon::write_ico(&out)?;
             println!("Іконку збережено в {}", out.display());
+            Ok(())
+        }
+        Cmd::Shortcut { folder } => {
+            println!("Ярлик створено: {}", shortcut::create(folder.as_deref())?.display());
             Ok(())
         }
         Cmd::Record(a) => voices::record(&a.out, a.seconds, a.input_device.as_deref()).await,

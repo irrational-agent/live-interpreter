@@ -31,8 +31,6 @@ Scribe вважає фразу завершеною й надсилає її о�
 ## Що потрібно
 
 - Windows 10 або 11. Програма бере японські й китайські шрифти з тих, що постачаються з Windows.
-- Rust, встановлений через [rustup](https://rustup.rs), разом із Visual Studio Build Tools, які rustup пропонує
-  поставити.
 - Акаунт [ElevenLabs](https://elevenlabs.io) із ключем API. ElevenLabs розпізнає мовлення й озвучує переклад і
   списує за це кредити. Клон власного голосу безкоштовний план не дозволяє, для нього потрібен платний.
 - Ключ [Claude API](https://platform.claude.com/settings/keys) і гроші на рахунку Anthropic, бо переклад робить
@@ -42,7 +40,19 @@ Scribe вважає фразу завершеною й надсилає її о�
 
 ## Встановлення
 
-Завантаж код і перейди в його теку:
+1. Завантаж готовий архів зі [сторінки випусків](https://github.com/irrational-agent/live-interpreter/releases/latest)
+   і розпакуй його.
+2. Відкрий `enter-keys.cmd` і встав обидва ключі. Програма збереже їх у файлі `.env.local` поруч із собою, тому
+   нікому не надсилай теку, у якій ти їх уже ввів.
+3. Відкрий `live-interpreter-gui.exe`. Програма не має цифрового підпису, тож Windows може показати попередження.
+   Тоді натисни «Докладніше» (More info), а потім кнопку запуску (Run anyway).
+
+Ярлик на робочому столі створює `create-shortcut.cmd`.
+
+### Збірка з коду
+
+Для збірки потрібен Rust, встановлений через [rustup](https://rustup.rs), разом із Visual Studio Build Tools, які
+rustup пропонує поставити.
 
 ```powershell
 git clone https://github.com/irrational-agent/live-interpreter.git
@@ -52,33 +62,15 @@ git clone https://github.com/irrational-agent/live-interpreter.git
 cd live-interpreter
 ```
 
-Програмі потрібні два ключі. Ключ ElevenLabs відповідає за розпізнавання й озвучення, а ключ Claude API — за
-переклад. Обидва зберігаються у файлі `.env.local` у теці проекту, який не потрапляє в git. Записати ключ можна
-скриптом, який питає його в терміналі й не показує на екрані. Команди нижче запускай із теки проекту:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\set-key.ps1
-```
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\set-key.ps1 -Name ANTHROPIC_API_KEY
-```
-
-Зібрати програму:
-
 ```powershell
 cargo build --release
 ```
 
 Збірка дає дві програми в `target\release\`: `live-interpreter-gui.exe` з вікном і `live-interpreter.exe` для
-терміналу. Ключі обидві шукають у `.env.local` поточної теки або теки проекту, тож запускати їх можна з будь-якого
-місця. Поки вікно відкрите, Windows не дає замінити його файл, тому перед новою збіркою вікно треба закрити.
+терміналу. Файли `enter-keys.cmd` і `create-shortcut.cmd` працюють і тут. Поки вікно відкрите, Windows не дає
+замінити його файл, тому перед новою збіркою вікно треба закрити.
 
-Ярлик «Синхронний перекладач» на робочому столі створює скрипт:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-shortcut.ps1
-```
+Готовий архів збирає скрипт `scripts\package.ps1`.
 
 ## Вікно
 
@@ -121,8 +113,11 @@ Voicemeeter. Інший вихід — увімкнути «Не слухати 
 
 ## Запуск у терміналі
 
+Команди запускай із теки програми. Якщо ти зібрав її з коду, пиши `.\target\release\live-interpreter.exe`
+замість `.\live-interpreter.exe`.
+
 ```powershell
-.\target\release\live-interpreter.exe run
+.\live-interpreter.exe run
 ```
 
 За замовчуванням програма перекладає з української на японську, перекладає моделлю Claude Opus 5.6 і озвучує
@@ -181,7 +176,7 @@ ElevenLabs уміє робити клон голосу двома способа
 1. Запиши зразок голосу. Програма покаже рівень звуку й відлік часу, а Ctrl+C зупинить запис раніше:
 
    ```powershell
-   .\target\release\live-interpreter.exe record samples\voice.wav --seconds 90
+   .\live-interpreter.exe record samples\voice.wav --seconds 90
    ```
 
    Говори так, як говоритимеш із перекладачем: природно, своїм звичайним тоном. Записуй мовою, якою говориш
@@ -195,7 +190,7 @@ ElevenLabs уміє робити клон голосу двома способа
 2. Створи голос на акаунті:
 
    ```powershell
-   .\target\release\live-interpreter.exe clone --name "Мій голос" samples\voice.wav
+   .\live-interpreter.exe clone --name "Мій голос" samples\voice.wav
    ```
 
    Якщо в записі чутно фоновий шум, додай `--remove-noise`, і ElevenLabs прибере його перед клонуванням.
@@ -206,13 +201,13 @@ ElevenLabs уміє робити клон голосу двома способа
 3. Перевір клон без мікрофона. Команда `say` перекладе фразу й промовить її твоїм голосом:
 
    ```powershell
-   .\target\release\live-interpreter.exe say "Привіт, це мій голос японською" --voice "Мій голос"
+   .\live-interpreter.exe say "Привіт, це мій голос японською" --voice "Мій голос"
    ```
 
 4. Запусти перекладач із цим голосом:
 
    ```powershell
-   .\target\release\live-interpreter.exe run --voice "Мій голос"
+   .\live-interpreter.exe run --voice "Мій голос"
    ```
 
 Клон, записаний українською, говорить японською твоїм тембром, але може переносити в неї й особливості твоєї

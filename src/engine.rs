@@ -25,7 +25,7 @@ pub fn load_keys() -> Result<Keys> {
     }
     let get = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
     let eleven = get("ELEVENLABS_API_KEY")
-        .ok_or_else(|| anyhow!("немає ключа ElevenLabs: запусти scripts\\set-key.ps1 у теці проекту"))?;
+        .ok_or_else(|| anyhow!("немає ключа ElevenLabs: відкрий enter-keys.cmd у теці програми"))?;
     Ok(Keys { eleven, anthropic: get("ANTHROPIC_API_KEY") })
 }
 
@@ -114,7 +114,7 @@ pub async fn run(cfg: Config, keys: Keys, emit: Emit, mut stop: watch::Receiver<
     let anthropic = keys
         .anthropic
         .clone()
-        .ok_or_else(|| anyhow!("немає ключа Claude: запусти scripts\\set-key.ps1 -Name ANTHROPIC_API_KEY"))?;
+        .ok_or_else(|| anyhow!("немає ключа Claude: відкрий enter-keys.cmd у теці програми"))?;
     let http = http_client()?;
     let player = Player::start(&output_choices(&s, cfg.mute))?;
     let voice = voices::resolve(&http, &keys.eleven, &s.voice).await?;

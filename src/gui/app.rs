@@ -196,6 +196,10 @@ impl App {
                 return;
             }
         };
+        // The keys may have been entered after the window opened, too late for the voice list.
+        if !matches!(self.voices, Some(Ok(_))) {
+            self.load_voices();
+        }
         let test_input = self.selftest.as_ref().and_then(|t| t.input.clone());
         let mut settings = self.settings.clone();
         // The self-test may run with the user's own settings while VRChat is open: its phrases

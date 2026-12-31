@@ -1,0 +1,4 @@
+# Windows runs these directly, also from the archive.
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+packaging/README.txt text eol=crlf

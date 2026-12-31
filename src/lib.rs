@@ -9,6 +9,7 @@ pub mod gui;
 pub mod osc;
 pub mod ruby;
 pub mod settings;
+pub mod shortcut;
 pub mod stt;
 pub mod translate;
 pub mod tts;
